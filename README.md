@@ -59,7 +59,7 @@ flowchart TB
 The configured gateway endpoint used during testing:
 
 ``` text
-http://16.171.33.45:30253
+http://00000000:30253
 ```
 
   MCP server             Route
