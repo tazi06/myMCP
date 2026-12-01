@@ -5,21 +5,40 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastmcp import FastMCP
-from fastmcp.server.auth import StaticTokenVerifier
+from fastmcp.server.auth import StaticTokenVerifier, require_scopes
 
+
+# --------------------------------------------------
+# AUTHENTICATION & AUTHORIZATION
+# --------------------------------------------------
 
 AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN")
+LIMITED_TOKEN = os.environ.get("MCP_LIMITED_TOKEN")
 
+ALL_TOOL_SCOPES = [
+    "project:read",
+    "security:scan",
+    "findings:analyze",
+    "reports:write",
+]
 
-auth = StaticTokenVerifier(
-    tokens={
-        AUTH_TOKEN: {
-            "sub": "devsecops-client",
-            "client_id": "devsecops-client",
-            "scopes": ["mcp:access"],
-        }
+tokens = {}
+
+if AUTH_TOKEN:
+    tokens[AUTH_TOKEN] = {
+        "sub": "devsecops-client",
+        "client_id": "devsecops-client",
+        "scopes": ["mcp:access", *ALL_TOOL_SCOPES],
     }
-)
+
+if LIMITED_TOKEN:
+    tokens[LIMITED_TOKEN] = {
+        "sub": "limited-client",
+        "client_id": "limited-client",
+        "scopes": ["mcp:access"],
+    }
+
+auth = StaticTokenVerifier(tokens=tokens)
 
 mcp = FastMCP(
     "DevSecOps Intelligence MCP",
@@ -27,10 +46,13 @@ mcp = FastMCP(
 )
 
 
+# --------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------
+
 WORKSPACE = Path(
     os.environ.get("MCP_WORKSPACE", "./workspace")
 ).resolve()
-
 
 IGNORED_DIRS = {
     ".git",
@@ -41,7 +63,6 @@ IGNORED_DIRS = {
     ".terraform",
     ".pytest_cache",
 }
-
 
 IMPORTANT_FILES = {
     "Dockerfile",
@@ -56,7 +77,6 @@ IMPORTANT_FILES = {
     "Makefile",
 }
 
-
 AVAILABLE_SCANNERS = {
     "gitleaks",
     "semgrep",
@@ -65,7 +85,6 @@ AVAILABLE_SCANNERS = {
     "syft",
     "grype",
 }
-
 
 SEVERITY_LEVELS = {
     "critical": 4,
@@ -79,7 +98,6 @@ SEVERITY_LEVELS = {
 # --------------------------------------------------
 # INPUT VALIDATION
 # --------------------------------------------------
-
 
 def validate_project_path(project_path: str) -> None:
     if not isinstance(project_path, str) or not project_path.strip():
@@ -111,16 +129,12 @@ def validate_scanners(scanners: list[str] | None) -> list[str]:
         not isinstance(scanner, str) or not scanner.strip()
         for scanner in scanners
     ):
-        raise ValueError(
-            "Every scanner must be a non-empty string"
-        )
+        raise ValueError("Every scanner must be a non-empty string")
 
     invalid = set(scanners) - AVAILABLE_SCANNERS
 
     if invalid:
-        raise ValueError(
-            f"Unsupported scanners: {sorted(invalid)}"
-        )
+        raise ValueError(f"Unsupported scanners: {sorted(invalid)}")
 
     if len(scanners) != len(set(scanners)):
         raise ValueError("Duplicate scanners are not allowed")
@@ -133,30 +147,21 @@ def validate_findings(findings: list[dict]) -> None:
         raise ValueError("findings must be a list")
 
     if any(not isinstance(finding, dict) for finding in findings):
-        raise ValueError(
-            "Every finding must be a dictionary"
-        )
+        raise ValueError("Every finding must be a dictionary")
 
 
 def validate_project_name(project_name: str) -> None:
     if not isinstance(project_name, str) or not project_name.strip():
-        raise ValueError(
-            "project_name must be a non-empty string"
-        )
+        raise ValueError("project_name must be a non-empty string")
 
 
 # --------------------------------------------------
 # PROJECT INSPECTION
 # --------------------------------------------------
 
-
-@mcp.tool()
+@mcp.tool(auth=require_scopes("project:read"))
 def inspect_project(project_path: str = ".") -> dict:
-    """Inspect a project and detect its technologies and CI/CD configuration.
-
-    Only reads files and directories inside the configured workspace.
-    Does not execute project code.
-    """
+    """Inspect a project and detect technologies and CI/CD configuration."""
 
     candidate = resolve_project_path(project_path)
 
@@ -177,9 +182,7 @@ def inspect_project(project_path: str = ".") -> dict:
 
         for directory in dirs:
             directories.append(
-                str(
-                    (current_path / directory).relative_to(candidate)
-                )
+                str((current_path / directory).relative_to(candidate))
             )
 
         for filename in sorted(filenames):
@@ -216,8 +219,7 @@ def inspect_project(project_path: str = ".") -> dict:
 # SECURITY SCAN REQUEST VALIDATION
 # --------------------------------------------------
 
-
-@mcp.tool()
+@mcp.tool(auth=require_scopes("security:scan"))
 def security_scan(
     project_path: str = ".",
     scanners: list[str] | None = None,
@@ -243,8 +245,7 @@ def security_scan(
 # FINDINGS ANALYSIS
 # --------------------------------------------------
 
-
-@mcp.tool()
+@mcp.tool(auth=require_scopes("findings:analyze"))
 def analyze_findings(findings: list[dict]) -> dict:
     """Normalize security findings and summarize their severity."""
 
@@ -306,8 +307,7 @@ def analyze_findings(findings: list[dict]) -> dict:
 # SECURITY REPORT GENERATION
 # --------------------------------------------------
 
-
-@mcp.tool()
+@mcp.tool(auth=require_scopes("reports:write"))
 def generate_report(
     project_name: str,
     findings: list[dict],
@@ -348,12 +348,16 @@ def generate_report(
 # SERVER ENTRYPOINT
 # --------------------------------------------------
 
-
 if __name__ == "__main__":
     if not AUTH_TOKEN or len(AUTH_TOKEN) < 32:
         raise RuntimeError(
             "MCP_AUTH_TOKEN must be configured "
             "with at least 32 characters"
+        )
+
+    if LIMITED_TOKEN and len(LIMITED_TOKEN) < 32:
+        raise RuntimeError(
+            "MCP_LIMITED_TOKEN must contain at least 32 characters"
         )
 
     mcp.run(
