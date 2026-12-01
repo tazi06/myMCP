@@ -345,6 +345,9 @@ jobs:
       contents: read
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
       - name: Configure SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -363,42 +366,19 @@ jobs:
 
       - name: Deploy image to K3s
         env:
-          DEPLOY_HOST: 16.171.33.45
+          DEPLOY_HOST: 
           IMAGE: testsonar21/mcp:${{ github.sha }}
         run: |
           set -Eeuo pipefail
-          if [ -z "$DEPLOY_HOST" ]; then
-            echo "GitHub Actions variable DEPLOY_HOST is not configured."
+          if [[ ! "$IMAGE" =~ ^testsonar21/mcp:[0-9a-f]{40,64}$ ]]; then
+            echo "Expected a commit-SHA image from testsonar21/mcp."
             exit 1
           fi
-
           ssh \
             -i "$HOME/.ssh/deploy_key" \
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             "deploy@${DEPLOY_HOST}" \
-            "bash -s -- '$IMAGE'" <<'REMOTE'
-          set -Eeuo pipefail
-          export KUBECONFIG=/home/deploy/.kube/config
-          image="$1"
-          namespace="mcp-system"
-          deployment="mcp-server"
-
-          containers="$(kubectl get deployment "$deployment" \
-            --namespace "$namespace" \
-            --output 'jsonpath={.spec.template.spec.containers[*].name}')"
-          read -r -a container_names <<< "$containers"
-          if [ "${#container_names[@]}" -ne 1 ]; then
-            echo "Expected exactly one application container in $deployment; found ${#container_names[@]}."
-            exit 1
-          fi
-
-          kubectl set image "deployment/$deployment" \
-            "${container_names[0]}=$image" \
-            --namespace "$namespace"
-          kubectl rollout status "deployment/$deployment" \
-            --namespace "$namespace" \
-            --timeout=180s
-          REMOTE
+            "bash -s -- '$IMAGE'" < scripts/deploy/k3s_deploy.sh
 ###
