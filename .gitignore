@@ -5,3 +5,16 @@ __pycache__/
 reports/*
 !reports/.gitkeep
 .pytest_cache/
+*.egg-info/
+
+# Generated package metadata
+*.egg-info/
+
+# Runtime workspace
+workspace/
+
+# Generated package metadata
+*.egg-info/
+
+# Runtime workspace
+workspace/
