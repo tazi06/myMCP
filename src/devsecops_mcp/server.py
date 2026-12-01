@@ -14,6 +14,7 @@ from fastmcp.server.auth import StaticTokenVerifier, require_scopes
 
 AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN")
 LIMITED_TOKEN = os.environ.get("MCP_LIMITED_TOKEN")
+CI_TOKEN = os.environ.get("MCP_CI_AUTH_TOKEN")
 
 ALL_TOOL_SCOPES = [
     "project:read",
@@ -36,6 +37,18 @@ if LIMITED_TOKEN:
         "sub": "limited-client",
         "client_id": "limited-client",
         "scopes": ["mcp:access"],
+    }
+
+if CI_TOKEN:
+    if len(CI_TOKEN) < 32:
+        raise RuntimeError(
+            "MCP_CI_AUTH_TOKEN must contain at least 32 characters"
+        )
+
+    tokens[CI_TOKEN] = {
+        "sub": "github-actions-cisco-scanner",
+        "client_id": "github-actions-cisco-scanner",
+        "scopes": ["mcp:access", *ALL_TOOL_SCOPES],
     }
 
 auth = StaticTokenVerifier(tokens=tokens)
