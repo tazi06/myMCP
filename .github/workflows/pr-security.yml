@@ -92,10 +92,11 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v
-
   cisco-mcp-scanner:
     name: Cisco MCP Security Scan
     runs-on: ubuntu-latest
+    env:
+        MCP_CI_AUTH_TOKEN: ${{ secrets.MCP_CI_AUTH_TOKEN }}
 
     steps:
       - name: Checkout repository
@@ -111,7 +112,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e .
           python -m pip install cisco-ai-mcp-scanner
+
       - name: Run Cisco MCP Scanner
-        env:
-            MCP_CI_AUTH_TOKEN: ${{ secrets.MCP_CI_AUTH_TOKEN }}
-            run: bash scripts/security/cisco_mcp_scan.sh
+        run: bash scripts/security/cisco_mcp_scan.sh
