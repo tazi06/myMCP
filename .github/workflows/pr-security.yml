@@ -331,3 +331,73 @@ jobs:
             reports/sbom.cdx.json
             reports/sbom.bundle.json
           if-no-files-found: ignore
+
+  # ------------------------------------------
+  # 9. KUBERNETES DEPLOY
+  # ------------------------------------------
+  deploy:
+    name: Deploy to K3s
+    runs-on: ubuntu-latest
+    needs: docker-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    permissions:
+      contents: read
+
+    steps:
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "Configure DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS in the production environment."
+            exit 1
+          fi
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Deploy image to K3s
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          IMAGE: testsonar21/mcp:${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          if [ -z "$DEPLOY_HOST" ]; then
+            echo "GitHub Actions variable DEPLOY_HOST is not configured."
+            exit 1
+          fi
+
+          ssh \
+            -i "$HOME/.ssh/deploy_key" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "deploy@${DEPLOY_HOST}" \
+            "bash -s -- '$IMAGE'" <<'REMOTE'
+          set -Eeuo pipefail
+          export KUBECONFIG=/home/deploy/.kube/config
+          image="$1"
+          namespace="mcp-system"
+          deployment="mcp-server"
+
+          containers="$(kubectl get deployment "$deployment" \
+            --namespace "$namespace" \
+            --output 'jsonpath={.spec.template.spec.containers[*].name}')"
+          read -r -a container_names <<< "$containers"
+          if [ "${#container_names[@]}" -ne 1 ]; then
+            echo "Expected exactly one application container in $deployment; found ${#container_names[@]}."
+            exit 1
+          fi
+
+          kubectl set image "deployment/$deployment" \
+            "${container_names[0]}=$image" \
+            --namespace "$namespace"
+          kubectl rollout status "deployment/$deployment" \
+            --namespace "$namespace" \
+            --timeout=180s
+          REMOTE
