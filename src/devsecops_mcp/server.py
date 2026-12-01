@@ -1,13 +1,19 @@
+
+import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastmcp import FastMCP
 
+
 mcp = FastMCP("DevSecOps Intelligence MCP")
+
 
 WORKSPACE = Path(
     os.environ.get("MCP_WORKSPACE", "./workspace")
 ).resolve()
+
 
 IGNORED_DIRS = {
     ".git",
@@ -18,6 +24,7 @@ IGNORED_DIRS = {
     ".terraform",
     ".pytest_cache",
 }
+
 
 IMPORTANT_FILES = {
     "Dockerfile",
@@ -33,13 +40,37 @@ IMPORTANT_FILES = {
 }
 
 
-@mcp.tool()
-def inspect_project(project_path: str = ".") -> dict:
-    """Inspect a project and detect its technologies and CI/CD configuration.
+AVAILABLE_SCANNERS = {
+    "gitleaks",
+    "semgrep",
+    "trivy",
+    "checkov",
+    "syft",
+    "grype",
+}
 
-    Only reads files and directories inside the configured workspace.
-    Does not execute project code.
-    """
+
+SEVERITY_LEVELS = {
+    "critical": 4,
+    "high": 3,
+    "medium": 2,
+    "low": 1,
+    "info": 0,
+}
+
+
+# --------------------------------------------------
+# INPUT VALIDATION
+# --------------------------------------------------
+
+
+def validate_project_path(project_path: str) -> None:
+    if not isinstance(project_path, str) or not project_path.strip():
+        raise ValueError("project_path must be a non-empty string")
+
+
+def resolve_project_path(project_path: str) -> Path:
+    validate_project_path(project_path)
 
     candidate = (WORKSPACE / project_path).resolve()
 
@@ -49,6 +80,69 @@ def inspect_project(project_path: str = ".") -> dict:
     if not candidate.is_dir():
         raise ValueError("Project directory does not exist")
 
+    return candidate
+
+
+def validate_scanners(scanners: list[str] | None) -> list[str]:
+    if scanners is None:
+        return sorted(AVAILABLE_SCANNERS)
+
+    if not isinstance(scanners, list):
+        raise ValueError("scanners must be a list")
+
+    if any(
+        not isinstance(scanner, str) or not scanner.strip()
+        for scanner in scanners
+    ):
+        raise ValueError(
+            "Every scanner must be a non-empty string"
+        )
+
+    invalid = set(scanners) - AVAILABLE_SCANNERS
+
+    if invalid:
+        raise ValueError(
+            f"Unsupported scanners: {sorted(invalid)}"
+        )
+
+    if len(scanners) != len(set(scanners)):
+        raise ValueError("Duplicate scanners are not allowed")
+
+    return scanners
+
+
+def validate_findings(findings: list[dict]) -> None:
+    if not isinstance(findings, list):
+        raise ValueError("findings must be a list")
+
+    if any(not isinstance(finding, dict) for finding in findings):
+        raise ValueError(
+            "Every finding must be a dictionary"
+        )
+
+
+def validate_project_name(project_name: str) -> None:
+    if not isinstance(project_name, str) or not project_name.strip():
+        raise ValueError(
+            "project_name must be a non-empty string"
+        )
+
+
+# --------------------------------------------------
+# PROJECT INSPECTION
+# --------------------------------------------------
+
+
+@mcp.tool()
+def inspect_project(project_path: str = ".") -> dict:
+    """Inspect a project and detect its technologies and CI/CD configuration.
+
+    Only reads files and directories inside the configured workspace.
+    Does not execute project code.
+    """
+
+    candidate = resolve_project_path(project_path)
+
     files = []
     directories = []
     technologies = set()
@@ -57,17 +151,21 @@ def inspect_project(project_path: str = ".") -> dict:
 
     for current, dirs, filenames in os.walk(candidate):
         dirs[:] = sorted(
-            d for d in dirs if d not in IGNORED_DIRS
+            directory
+            for directory in dirs
+            if directory not in IGNORED_DIRS
         )
 
         current_path = Path(current)
 
         for directory in dirs:
             directories.append(
-                str((current_path / directory).relative_to(candidate))
+                str(
+                    (current_path / directory).relative_to(candidate)
+                )
             )
 
-        for filename in filenames:
+        for filename in sorted(filenames):
             relative = str(
                 (current_path / filename).relative_to(candidate)
             )
@@ -97,39 +195,24 @@ def inspect_project(project_path: str = ".") -> dict:
     }
 
 
+# --------------------------------------------------
+# SECURITY SCAN REQUEST VALIDATION
+# --------------------------------------------------
+
 
 @mcp.tool()
 def security_scan(
     project_path: str = ".",
     scanners: list[str] | None = None,
 ) -> dict:
-    """Validate a security scan request and prepare the selected scanners.
+    """Validate a security scan request and prepare selected scanners.
 
-    Scanner execution in Kubernetes Sandbox will be added in the next phase.
+    Scanner execution in Kubernetes Sandbox will be added
+    in the next phase.
     """
 
-    candidate = (WORKSPACE / project_path).resolve()
-
-    if not candidate.is_relative_to(WORKSPACE):
-        raise ValueError("Access outside workspace is forbidden")
-
-    if not candidate.is_dir():
-        raise ValueError("Project directory does not exist")
-
-    available_scanners = {
-        "gitleaks",
-        "semgrep",
-        "trivy",
-        "checkov",
-        "syft",
-        "grype",
-    }
-
-    selected = scanners or sorted(available_scanners)
-    invalid = set(selected) - available_scanners
-
-    if invalid:
-        raise ValueError(f"Unsupported scanners: {sorted(invalid)}")
+    candidate = resolve_project_path(project_path)
+    selected = validate_scanners(scanners)
 
     return {
         "status": "prepared",
@@ -139,25 +222,26 @@ def security_scan(
     }
 
 
+# --------------------------------------------------
+# FINDINGS ANALYSIS
+# --------------------------------------------------
+
+
 @mcp.tool()
 def analyze_findings(findings: list[dict]) -> dict:
     """Normalize security findings and summarize their severity."""
 
-    severity_levels = {
-        "critical": 4,
-        "high": 3,
-        "medium": 2,
-        "low": 1,
-        "info": 0,
-    }
+    validate_findings(findings)
 
     normalized = []
     seen = set()
 
     for finding in findings:
-        severity = str(finding.get("severity", "info")).lower()
+        severity = str(
+            finding.get("severity", "info")
+        ).lower()
 
-        if severity not in severity_levels:
+        if severity not in SEVERITY_LEVELS:
             severity = "info"
 
         item = {
@@ -181,16 +265,17 @@ def analyze_findings(findings: list[dict]) -> dict:
         normalized.append(item)
 
     normalized.sort(
-        key=lambda item: severity_levels[item["severity"]],
+        key=lambda item: SEVERITY_LEVELS[item["severity"]],
         reverse=True,
     )
 
     summary = {
         severity: sum(
-            1 for item in normalized
+            1
+            for item in normalized
             if item["severity"] == severity
         )
-        for severity in severity_levels
+        for severity in SEVERITY_LEVELS
     }
 
     return {
@@ -200,6 +285,11 @@ def analyze_findings(findings: list[dict]) -> dict:
     }
 
 
+# --------------------------------------------------
+# SECURITY REPORT GENERATION
+# --------------------------------------------------
+
+
 @mcp.tool()
 def generate_report(
     project_name: str,
@@ -207,21 +297,21 @@ def generate_report(
 ) -> dict:
     """Generate a JSON security report inside the reports directory."""
 
-    import json
-    from datetime import datetime, timezone
-
-    report_dir = Path("reports").resolve()
-    report_dir.mkdir(parents=True, exist_ok=True)
+    validate_project_name(project_name)
+    validate_findings(findings)
 
     analyzed = analyze_findings(findings)
 
     report = {
-        "project": project_name,
+        "project": project_name.strip(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "total_findings": analyzed["total_findings"],
         "severity_summary": analyzed["severity_summary"],
         "findings": analyzed["findings"],
     }
+
+    report_dir = Path("reports").resolve()
+    report_dir.mkdir(parents=True, exist_ok=True)
 
     report_path = report_dir / "security-report.json"
 
@@ -235,6 +325,12 @@ def generate_report(
         "report_path": str(report_path),
         "total_findings": report["total_findings"],
     }
+
+
+# --------------------------------------------------
+# SERVER ENTRYPOINT
+# --------------------------------------------------
+
 
 if __name__ == "__main__":
     mcp.run(
