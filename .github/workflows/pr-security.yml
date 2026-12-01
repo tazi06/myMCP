@@ -1,4 +1,5 @@
-name: PR Security Pipeline
+
+name: MCP Server Security Pipeline
 
 on:
   pull_request:
@@ -43,10 +44,9 @@ jobs:
       - name: Scan Python source
         run: semgrep scan --config p/python --error src tests
 
-    dependency-audit:
+  dependency-audit:
     name: Python Dependency Audit
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
