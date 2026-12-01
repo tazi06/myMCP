@@ -19,7 +19,7 @@ async def generate_tools():
             {
                 "name": tool.name,
                 "description": tool.description or "",
-                "inputSchema": tool.inputSchema,
+                "inputSchema": tool.input_schema,
             }
             for tool in tools
         ]

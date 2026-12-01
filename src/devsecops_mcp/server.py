@@ -5,9 +5,28 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastmcp import FastMCP
+from fastmcp.server.auth import StaticTokenVerifier
 
 
-mcp = FastMCP("DevSecOps Intelligence MCP")
+AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN")
+
+if not AUTH_TOKEN:
+    raise RuntimeError("MCP_AUTH_TOKEN is required")
+
+auth = StaticTokenVerifier(
+    tokens={
+        AUTH_TOKEN: {
+            "sub": "devsecops-client",
+            "client_id": "devsecops-client",
+            "scopes": ["mcp:access"],
+        }
+    }
+)
+
+mcp = FastMCP(
+    "DevSecOps Intelligence MCP",
+    auth=auth,
+)
 
 
 WORKSPACE = Path(
@@ -333,6 +352,12 @@ def generate_report(
 
 
 if __name__ == "__main__":
+    if not AUTH_TOKEN or len(AUTH_TOKEN) < 32:
+        raise RuntimeError(
+            "MCP_AUTH_TOKEN must be configured "
+            "with at least 32 characters"
+        )
+
     mcp.run(
         transport="http",
         host="0.0.0.0",
