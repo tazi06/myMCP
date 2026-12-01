@@ -12,7 +12,10 @@ from fastmcp.server.auth import StaticTokenVerifier, require_scopes
 # AUTHENTICATION & AUTHORIZATION
 # --------------------------------------------------
 
-AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN")
+AUTH_TOKEN = (
+    os.environ.get("MCP_AUTH_TOKEN")
+    or os.environ.get("MCP_CI_AUTH_TOKEN")
+)
 LIMITED_TOKEN = os.environ.get("MCP_LIMITED_TOKEN")
 CI_TOKEN = os.environ.get("MCP_CI_AUTH_TOKEN")
 

@@ -160,6 +160,7 @@ jobs:
   cisco-mcp-scanner:
     name: Cisco MCP Security Scan
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
 
     env:
       MCP_CI_AUTH_TOKEN: ${{ secrets.MCP_CI_AUTH_TOKEN }}
@@ -198,6 +199,9 @@ jobs:
   docker-build:
     name: Build MCP Docker Image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
 
     needs:
       - gitleaks
@@ -207,6 +211,19 @@ jobs:
       - trivy-fs
       - checkov
       - cisco-mcp-scanner
+
+    if: >-
+      always() &&
+      needs.gitleaks.result == 'success' &&
+      needs.semgrep.result == 'success' &&
+      needs.dependency-audit.result == 'success' &&
+      needs.python-tests.result == 'success' &&
+      needs.trivy-fs.result == 'success' &&
+      needs.checkov.result == 'success' &&
+      (needs.cisco-mcp-scanner.result == 'success' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.fork == true &&
+      needs.cisco-mcp-scanner.result == 'skipped'))
 
     steps:
       - name: Checkout repository
@@ -224,6 +241,39 @@ jobs:
           docker image inspect devsecops-mcp:${GITHUB_SHA}
           docker image ls devsecops-mcp
 
+      - name: Smoke test Docker image
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+        env:
+          MCP_CI_AUTH_TOKEN: ${{ secrets.MCP_CI_AUTH_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          container_name="mcp-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() {
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach \
+            --name "$container_name" \
+            --env MCP_CI_AUTH_TOKEN \
+            "devsecops-mcp:${GITHUB_SHA}"
+
+          for attempt in $(seq 1 45); do
+            status="$(docker inspect --format='{{.State.Health.Status}}' "$container_name")"
+            if [ "$status" = "healthy" ]; then
+              exit 0
+            fi
+            if [ "$status" = "unhealthy" ]; then
+              docker logs "$container_name"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          docker logs "$container_name"
+          echo "Container did not become healthy within 90 seconds."
+          exit 1
+
       - name: Run Trivy image scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -233,6 +283,26 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: "1"
           ignore-unfixed: true
+
+      - name: Generate SBOM with Syft
+        run: |
+          mkdir -p reports
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh \
+            | sudo sh -s -- -b /usr/local/bin
+          syft devsecops-mcp:${GITHUB_SHA} \
+            -o cyclonedx-json=reports/sbom.cdx.json
+
+      - name: Install Cosign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@v3.10.0
+
+      - name: Sign SBOM
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cosign sign-blob \
+            --yes \
+            --bundle reports/sbom.bundle.json \
+            reports/sbom.cdx.json
 
       - name: Log in to Docker Hub
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -249,23 +319,9 @@ jobs:
           docker push testsonar21/mcp:${GITHUB_SHA}
           docker push testsonar21/mcp:latest
 
-      - name: Generate SBOM with Syft
-        run: |
-          mkdir -p reports
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-            | sudo sh -s -- -b /usr/local/bin
-          syft devsecops-mcp:${GITHUB_SHA} \
-            -o cyclonedx-json=reports/sbom.cdx.json
-
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@v3.10.0
-
-      - name: Sign SBOM
-        run: |
-          cosign sign-blob \
-            --yes \
-            --bundle reports/sbom.bundle.json \
-            reports/sbom.cdx.json
+      - name: Sign Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: cosign sign --yes testsonar21/mcp:${GITHUB_SHA}
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -274,3 +330,4 @@ jobs:
           path: |
             reports/sbom.cdx.json
             reports/sbom.bundle.json
+          if-no-files-found: ignore
