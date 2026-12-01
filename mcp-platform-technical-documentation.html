@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Technical documentation for a Kubernetes-based MCP platform with Agentgateway, GitHub MCP, Kubernetes MCP, a custom DevSecOps MCP server, and a LangChain agent.">
+<title>MCP Platform — Technical Documentation</title>
+<style>
+:root{--bg:#f5f7fa;--panel:#fff;--ink:#182230;--muted:#617084;--line:#dce3eb;--accent:#2457d6;--soft:#edf3ff;--green:#16794b;--amber:#946200;--code:#101827;--codeink:#e6edf7;--shadow:0 8px 28px rgba(20,35,60,.06)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.shell{max-width:1200px;margin:auto;padding:30px 24px 70px}.hero{background:#111c2e;color:#fff;border-radius:22px;padding:42px 44px;box-shadow:var(--shadow);position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:340px;height:340px;border:1px solid #ffffff20;border-radius:50%;right:-90px;top:-160px;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff05}.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#a9c1ff;font-weight:700}.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.12;margin:12px 0}.hero p{color:#d2dbea;max-width:760px;margin:0;font-size:17px}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.chip{border:1px solid #ffffff35;border-radius:99px;padding:5px 11px;color:#e7edfa;font-size:12px}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;margin-top:26px;align-items:start}.nav{position:sticky;top:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}.nav strong{display:block;margin:0 0 10px}.nav a{display:block;padding:6px 8px;border-radius:8px;color:#40516a;font-size:13px}.nav a:hover{background:var(--soft);text-decoration:none;color:var(--accent)}
+main{min-width:0}.section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;margin-bottom:18px;box-shadow:var(--shadow);scroll-margin-top:20px}.section h2{font-size:24px;line-height:1.25;margin:0 0 12px}.section h3{font-size:17px;margin:22px 0 8px}.section p{margin:8px 0;color:#344256}.muted{color:var(--muted)!important}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stat{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fbfcfe}.stat b{display:block;font-size:25px;line-height:1.2}.stat span{font-size:12px;color:var(--muted)}
+.callout{border-left:4px solid var(--accent);background:var(--soft);padding:13px 16px;border-radius:8px;margin:14px 0;color:#263c68}.warning{border-left-color:#c48a18;background:#fff8e8;color:#654a12}.success{border-left-color:#168253;background:#edf9f2;color:#185b3d}
+.diagram{background:#f8fafd;border:1px solid var(--line);border-radius:14px;padding:18px;overflow:auto}.flow{display:flex;align-items:stretch;justify-content:center;gap:9px;min-width:700px}.node{background:#fff;border:1px solid #cdd7e4;border-radius:11px;padding:12px 14px;text-align:center;min-width:135px;box-shadow:0 3px 10px #1c2d4610}.node b{display:block;font-size:13px}.node small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.arrow{align-self:center;color:#71819a;font-size:22px}.stack{display:grid;gap:10px;margin:12px auto;max-width:760px}.stack .node{width:100%}.branches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.branches .node{min-width:0}
+pre{background:var(--code);color:var(--codeink);padding:16px 18px;border-radius:12px;overflow:auto;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:#f0f3f8;padding:2px 5px;border-radius:5px}pre code{background:none;padding:0}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f5f7fb;color:#40516a;font-weight:700}
+ul,ol{padding-left:22px}li{margin:5px 0}.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#edf1f6;color:#526176}.tag.ok{background:#e8f7ef;color:var(--green)}.tag.pending{background:#fff4dd;color:var(--amber)}
+.footer{text-align:center;color:var(--muted);font-size:12px;padding:16px}.small{font-size:12px;color:var(--muted)}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pipeline{counter-reset:step;display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.pipeline div{border:1px solid var(--line);padding:10px 12px;border-radius:9px;background:#fcfdff;font-size:13px}.pipeline div:before{counter-increment:step;content:counter(step,decimal-leading-zero) " ";font-weight:800;color:var(--accent);margin-right:5px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.nav{position:static}.nav div{display:grid;grid-template-columns:repeat(2,1fr)}.hero{padding:30px 24px}.section{padding:21px}.two-col{grid-template-columns:1fr}}
+@media(max-width:560px){.shell{padding:14px 12px 40px}.grid,.branches,.pipeline{grid-template-columns:1fr}.hero{border-radius:15px}.section{border-radius:13px}.nav div{grid-template-columns:1fr 1fr}}
+@media print{body{background:#fff}.shell{max-width:none;padding:0}.hero,.section,.nav{box-shadow:none}.layout{display:block}.nav{display:none}.section{break-inside:avoid;border:1px solid #ccc;margin-bottom:12px}.hero{border-radius:0}a{color:inherit}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="hero">
+  <div class="eyebrow">Technical Project Documentation</div>
+  <h1>Kubernetes-Based MCP Platform</h1>
+  <p>A centralized MCP architecture built with K3s and Agentgateway, connecting GitHub, Kubernetes, and a custom DevSecOps MCP server to AI-agent workflows.</p>
+  <div class="chips"><span class="chip">Kubernetes / K3s</span><span class="chip">MCP</span><span class="chip">Agentgateway</span><span class="chip">DevSecOps</span><span class="chip">LangChain</span><span class="chip">OpenRouter</span></div>
+</header>
+
+<div class="layout">
+<aside class="nav">
+  <strong>Contents</strong>
+  <div>
+    <a href="#overview">01 · Overview</a><a href="#architecture">02 · Architecture</a>
+    <a href="#cluster">03 · Kubernetes cluster</a><a href="#gateway">04 · Agentgateway</a>
+    <a href="#servers">05 · MCP servers</a><a href="#security">06 · Security controls</a>
+    <a href="#pipeline">07 · DevSecOps pipeline</a><a href="#tests">08 · Automated tests</a>
+    <a href="#inspector">09 · MCP Inspector</a><a href="#agent">10 · Agent integration</a>
+    <a href="#validation">11 · Verified results</a><a href="#runbook">12 · Operations</a>
+    <a href="#limitations">13 · Scope & limitations</a>
+  </div>
+</aside>
+
+<main>
+<section class="section" id="overview">
+<h2>01. Project overview</h2>
+<p>The project provides a Kubernetes-hosted environment for deploying multiple Model Context Protocol (MCP) servers behind one gateway. Agentgateway provides a common entry point, while each MCP server exposes its own tools.</p>
+<p>The environment brings together infrastructure deployment, MCP connectivity, server-side security controls, a DevSecOps toolchain, protocol inspection, and an AI agent that discovers and invokes MCP tools.</p>
+<div class="grid">
+  <div class="stat"><b>3</b><span>MCP servers connected to the gateway</span></div>
+  <div class="stat"><b>51</b><span>Tools discovered by the LangChain MCP client</span></div>
+  <div class="stat"><b>45 / 45</b><span>Pytest cases passed</span></div>
+  <div class="stat"><b>4</b><span>Tools exposed by the custom DevSecOps MCP</span></div>
+</div>
+<div class="callout success"><b>Project objective:</b> demonstrate a working path from Kubernetes-hosted MCP services, through a centralized gateway, to AI-agent tool discovery and execution.</div>
+</section>
+
+<section class="section" id="architecture">
+<h2>02. High-level architecture</h2>
+<p>Requests enter through Agentgateway and are routed to the appropriate MCP server. The LangChain agent connects to the gateway endpoints and uses the tools exposed by those servers.</p>
+<div class="diagram">
+  <div class="stack">
+    <div class="node"><b>AI Agent · Kaggle</b><small>LangChain agent + OpenRouter model</small></div>
+    <div style="text-align:center;color:#71819a">↕ MCP over HTTP</div>
+    <div class="node"><b>Agentgateway</b><small>Central gateway · K3s NodePort 30253</small></div>
+    <div style="text-align:center;color:#71819a">↙ &nbsp; ↓ &nbsp; ↘</div>
+    <div class="branches">
+      <div class="node"><b>GitHub MCP</b><small>GitHub tools</small></div>
+      <div class="node"><b>Kubernetes MCP</b><small>Cluster tools</small></div>
+      <div class="node"><b>Custom DevSecOps MCP</b><small>Project & security tools</small></div>
+    </div>
+  </div>
+</div>
+<p class="small">MCP Inspector was used separately against the MCP endpoints to inspect connectivity and available tools; it is a testing client, not a runtime component in the agent request path.</p>
+</section>
+
+<section class="section" id="cluster">
+<h2>03. Kubernetes / K3s cluster</h2>
+<p>The MCP services and gateway are deployed in a K3s cluster. The cluster view is used to inspect nodes, namespaces, deployments, services, and pods.</p>
+<h3>Relevant namespaces observed</h3>
+<table><thead><tr><th>Namespace</th><th>Role / observed purpose</th></tr></thead><tbody>
+<tr><td><code>agentgateway-system</code></td><td>Agentgateway components</td></tr>
+<tr><td><code>mcp-github</code></td><td>GitHub MCP deployment</td></tr>
+<tr><td><code>mcp-kubernetes</code></td><td>Kubernetes MCP deployment</td></tr>
+<tr><td><code>mcp-custom</code></td><td>Custom DevSecOps MCP namespace</td></tr>
+<tr><td><code>mcp-system</code></td><td>MCP-related system namespace</td></tr>
+<tr><td><code>mcp-postgres</code></td><td>Additional namespace present in the cluster</td></tr>
+</tbody></table>
+<p>Other standard Kubernetes namespaces observed include <code>default</code>, <code>kube-system</code>, <code>kube-public</code>, and <code>kube-node-lease</code>.</p>
+<h3>Confirmed Kubernetes MCP deployment details</h3>
+<ul>
+<li>Namespace: <code>mcp-kubernetes</code></li>
+<li>Helm release: <code>kubernetes-mcp</code></li>
+<li>Chart / app version reported: <code>kubernetes-mcp-server 0.1.3</code></li>
+<li>Deployment and pod readiness were observed as <code>1/1</code>.</li>
+<li>Service: <code>10.43.206.173:8080</code> (ClusterIP).</li>
+<li>An HTTPRoute was present.</li>
+</ul>
+<div class="callout warning">The exact node count, node sizing, and complete resource limits are intentionally not specified here because they have not been confirmed in the available project notes.</div>
+</section>
+
+<section class="section" id="gateway">
+<h2>04. Agentgateway configuration</h2>
+<p>Agentgateway acts as the shared gateway for the three MCP services. The externally tested gateway address was:</p>
+<pre><code>http://16.171.33.45:30253</code></pre>
+<table><thead><tr><th>Backend</th><th>Gateway path</th></tr></thead><tbody>
+<tr><td>GitHub MCP</td><td><code>/github</code></td></tr>
+<tr><td>Kubernetes MCP</td><td><code>/mcp</code></td></tr>
+<tr><td>Custom DevSecOps MCP</td><td><code>/devsecops</code></td></tr>
+</tbody></table>
+<h3>Headers used during testing</h3>
+<pre><code># Gateway API key
+X-API-Key: Bearer &lt;GATEWAY_API_KEY&gt;
+
+# Backend-specific credentials where required
+Authorization: Bearer &lt;BACKEND_TOKEN&gt;
+
+# MCP protocol version used in GitHub MCP test
+MCP-Protocol-Version: 2025-03-26</code></pre>
+<p class="small">Use environment variables or a secret manager for credentials. Never commit real tokens, API keys, or personal access tokens to the repository or documentation.</p>
+</section>
+
+<section class="section" id="servers">
+<h2>05. Connected MCP servers</h2>
+<div class="two-col">
+<div>
+<h3>GitHub MCP</h3>
+<p>Exposes GitHub operations to an MCP client/agent. During the confirmed test, the agent called <code>get_me</code> and <code>search_repositories</code>.</p>
+<span class="tag ok">Execution verified</span>
+</div>
+<div>
+<h3>Kubernetes MCP</h3>
+<p>Exposes Kubernetes cluster operations. The agent successfully called <code>namespaces_list</code> and retrieved the cluster namespace list.</p>
+<span class="tag ok">Execution verified</span>
+</div>
+<div>
+<h3>Custom DevSecOps MCP</h3>
+<p>A custom FastMCP server exposing four purpose-built tools for project inspection and security workflow operations.</p>
+<span class="tag">Tools discovered</span>
+</div>
+<div>
+<h3>Custom tool inventory</h3>
+<ul><li><code>inspect_project</code></li><li><code>security_scan</code></li><li><code>analyze_findings</code></li><li><code>generate_report</code></li></ul>
+</div>
+</div>
+<div class="callout warning">The four custom DevSecOps tools were discovered by the MCP client. The available test record does not confirm a successful end-to-end invocation of each custom tool through the LangChain agent.</div>
+</section>
+
+<section class="section" id="security">
+<h2>06. Custom MCP security controls</h2>
+<p>The custom MCP server includes security controls at the tool interface and request-handling layers.</p>
+<table><thead><tr><th>Control</th><th>Purpose / tested behavior</th></tr></thead><tbody>
+<tr><td>Token authentication</td><td>Reject requests without a token and with an invalid token; accept a valid token.</td></tr>
+<tr><td>Scope-based authorization</td><td>Restrict tool discovery and execution according to the caller's granted scopes.</td></tr>
+<tr><td>Input validation</td><td>Reject invalid paths, scanner inputs, findings, and project-name values.</td></tr>
+<tr><td>Path traversal protection</td><td>Block path traversal attempts in project inspection.</td></tr>
+<tr><td>Findings processing</td><td>Deduplicate and sort security findings.</td></tr>
+<tr><td>Report generation</td><td>Validate report inputs and generate a project security report.</td></tr>
+</tbody></table>
+<h3>Tool-to-scope mapping</h3>
+<table><thead><tr><th>Scope</th><th>Authorized tool</th></tr></thead><tbody>
+<tr><td><code>project:read</code></td><td><code>inspect_project</code></td></tr>
+<tr><td><code>security:scan</code></td><td><code>security_scan</code></td></tr>
+<tr><td><code>findings:analyze</code></td><td><code>analyze_findings</code></td></tr>
+<tr><td><code>reports:write</code></td><td><code>generate_report</code></td></tr>
+</tbody></table>
+</section>
+
+<section class="section" id="pipeline">
+<h2>07. DevSecOps pipeline</h2>
+<p>The GitHub Actions workflow is designed to run security checks, test the MCP application, build and inspect the container image, generate and sign an SBOM, publish the image, sign it, and deploy to K3s.</p>
+<div class="pipeline">
+<div>Gitleaks — secret detection</div><div>Semgrep — static analysis (SAST)</div>
+<div>pip-audit — Python dependency audit</div><div>Pytest — automated tests</div>
+<div>Trivy — filesystem security scan</div><div>Checkov — Dockerfile / configuration checks</div>
+<div>Cisco MCP Scanner — MCP security scan integration</div><div>Docker — image build</div>
+<div>Container smoke test / health check</div><div>Trivy — container image scan</div>
+<div>Syft — CycloneDX SBOM generation</div><div>Cosign — SBOM signing</div>
+<div>Docker Hub — image publishing</div><div>Cosign — image signing</div>
+<div>K3s — deployment update and rollout check</div>
+</div>
+<h3>Cisco MCP Scanner integration</h3>
+<ul>
+<li>A wrapper script was created at <code>scripts/security/cisco_mcp_scan.sh</code>.</li>
+<li>The script checks whether the <code>mcp-scanner</code> command is available before attempting to run it.</li>
+<li>A scanner step was added to the MCP security pipeline.</li>
+</ul>
+<div class="callout warning">A previous local execution returned <code>Required command not found: mcp-scanner</code>. Therefore, the scanner integration is documented as added, but a successful Cisco scan result is not claimed here. Confirm CLI installation and capture a successful scan output before describing scan findings.</div>
+</section>
+
+<section class="section" id="tests">
+<h2>08. Automated test results</h2>
+<div class="grid">
+<div class="stat"><b>45 / 45</b><span>Tests passed</span></div>
+<div class="stat"><b>0</b><span>Failures in the shared pytest run</span></div>
+</div>
+<p>The reported <code>pytest -v</code> run reached 100% with every listed test passing.</p>
+<table><thead><tr><th>Test group</th><th>Coverage</th></tr></thead><tbody>
+<tr><td><code>test_input_validation.py</code></td><td>Invalid and malformed inputs for project paths, scanner selections, findings, and report project names.</td></tr>
+<tr><td><code>test_mcp_protocol.py</code></td><td>MCP client initialization, tool discovery, and a successful MCP tool call.</td></tr>
+<tr><td><code>test_server.py</code></td><td>Project inspection, path traversal blocking, unknown scanner rejection, findings deduplication/sorting, and report generation.</td></tr>
+<tr><td><code>test_tool_authorization.py</code></td><td>Missing/valid/invalid token behavior, authenticated discovery, scope restrictions, and permitted tool execution.</td></tr>
+</tbody></table>
+<div class="callout success"><b>Result:</b> 45 test cases passed in the shared test run. This is evidence for the tested code paths; it does not replace integration testing of every pipeline stage or every remote MCP backend.</div>
+</section>
+
+<section class="section" id="inspector">
+<h2>09. MCP Inspector validation</h2>
+<p>MCP Inspector was used to connect to the MCP endpoints and inspect the tools exposed by each server. The connections were made separately per endpoint, rather than as one combined Inspector session.</p>
+<ul>
+<li>Connect to the relevant MCP endpoint.</li>
+<li>Verify that the MCP server responds.</li>
+<li>Inspect the available tool list.</li>
+<li>Use the Inspector interface to test supported tool calls.</li>
+</ul>
+<p class="muted">Inspector is a development and debugging client. It is separate from the production-style Agentgateway routing and the LangChain agent workflow.</p>
+</section>
+
+<section class="section" id="agent">
+<h2>10. LangChain agent integration from Kaggle</h2>
+<p>A LangChain agent was initialized in Kaggle and connected to the three MCP servers through Agentgateway using <code>MultiServerMCPClient</code>. The language model was accessed through OpenRouter's API.</p>
+<h3>Model client configuration</h3>
+<pre><code>llm = ChatOpenAI(
+    model="openrouter/free",
+    api_key=api_key,
+    base_url="https://openrouter.ai/api/v1",
+    temperature=0
+)</code></pre>
+<h3>Agent setup</h3>
+<pre><code>tools = await client.get_tools()
+
+agent = create_agent(
+    model=llm,
+    tools=tools,
+    system_prompt="""
+    You are a DevSecOps Agent.
+    Use MCP tools to execute tasks.
+    Never invent tool results.
+    Report what you actually retrieve.
+    """
+)</code></pre>
+<h3>Tool discovery and confirmed executions</h3>
+<table><thead><tr><th>Server</th><th>Tools discovered</th><th>Confirmed agent execution</th></tr></thead><tbody>
+<tr><td>GitHub MCP</td><td>27</td><td><code>get_me</code>, <code>search_repositories</code></td></tr>
+<tr><td>Kubernetes MCP</td><td>20</td><td><code>namespaces_list</code></td></tr>
+<tr><td>Custom DevSecOps MCP</td><td>4</td><td>Discovery confirmed; successful agent invocation not established in the shared evidence</td></tr>
+<tr><td><b>Total</b></td><td><b>51</b></td><td>Selected tools executed successfully</td></tr>
+</tbody></table>
+<div class="callout">The agent retrieved GitHub account/repository information and Kubernetes namespace information. The 51 figure represents discovered tools, not 51 tools individually executed.</div>
+</section>
+
+<section class="section" id="validation">
+<h2>11. Verified project results</h2>
+<ul>
+<li><span class="tag ok">Verified</span> K3s namespaces and MCP-related workloads were visible in the cluster.</li>
+<li><span class="tag ok">Verified</span> GitHub MCP was accessed through the Agentgateway <code>/github</code> route; <code>get_me</code> and repository search succeeded.</li>
+<li><span class="tag ok">Verified</span> Kubernetes MCP was deployed and its <code>namespaces_list</code> tool was executed by the agent.</li>
+<li><span class="tag ok">Verified</span> 51 tools were discovered across the three MCP servers: 27 GitHub, 20 Kubernetes, and 4 custom DevSecOps.</li>
+<li><span class="tag ok">Verified</span> All 45 shared Pytest cases passed.</li>
+<li><span class="tag ok">Verified</span> MCP Inspector was used to inspect endpoints separately.</li>
+<li><span class="tag pending">Needs confirmation</span> Successful Cisco MCP Scanner CLI execution and scan report.</li>
+<li><span class="tag pending">Needs confirmation</span> Successful LangChain-agent execution of all four custom DevSecOps tools.</li>
+<li><span class="tag pending">Needs confirmation</span> Successful completion of every GitHub Actions pipeline stage and final deployment rollout.</li>
+</ul>
+</section>
+
+<section class="section" id="runbook">
+<h2>12. Operational notes</h2>
+<h3>Useful Kubernetes checks</h3>
+<pre><code># List cluster nodes
+kubectl get nodes -o wide
+
+# List namespaces
+kubectl get namespaces
+
+# Inspect pods in MCP namespaces
+kubectl get pods -n mcp-github
+kubectl get pods -n mcp-kubernetes
+kubectl get pods -n mcp-custom
+kubectl get pods -n agentgateway-system
+
+# Inspect services and routes
+kubectl get svc -A
+kubectl get httproute -A
+
+# Inspect deployments
+kubectl get deployments -A</code></pre>
+<h3>Security handling</h3>
+<ul>
+<li>Keep gateway API keys, GitHub tokens, and custom MCP tokens outside source control.</li>
+<li>Use Kubernetes Secrets or an external secret manager for deployment credentials.</li>
+<li>Use least-privilege Kubernetes RBAC for the Kubernetes MCP service account.</li>
+<li>Expose only required gateway routes and protect them with authentication.</li>
+<li>Review scanner output and CI logs before promoting an image.</li>
+<li>Record image digests and signature verification results for traceability.</li>
+</ul>
+</section>
+
+<section class="section" id="limitations">
+<h2>13. Scope, assumptions, and next verification</h2>
+<p>This document separates implemented components from results that have not yet been evidenced. It should be updated when additional logs, manifests, or successful pipeline runs are available.</p>
+<ul>
+<li>Confirm Cisco MCP Scanner installation and capture the output of a successful scan.</li>
+<li>Run each custom DevSecOps MCP tool through the gateway and agent, then record the actual outputs.</li>
+<li>Capture the final GitHub Actions run, including image publication, signing, and K3s rollout results.</li>
+<li>Add sanitized Kubernetes manifests, Helm values, gateway route configuration, and CI workflow excerpts to the project repository.</li>
+<li>Replace any example or placeholder values with sanitized, verified configuration where appropriate. Never include credentials.</li>
+</ul>
+<div class="callout success"><b>Documentation principle:</b> only mark a component as verified when there is a command output, test result, Inspector observation, or CI run that demonstrates it.</div>
+</section>
+
+<div class="footer">MCP Platform · Technical Documentation · Prepared from the implementation and test details shared for this project</div>
+</main>
+</div>
+</div>
+</body>
+</html>
