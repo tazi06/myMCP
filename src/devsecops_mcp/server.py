@@ -97,13 +97,6 @@ def inspect_project(project_path: str = ".") -> dict:
     }
 
 
-if __name__ == "__main__":
-    mcp.run(
-        transport="http",
-        host="0.0.0.0",
-        port=8000,
-    )
-
 
 @mcp.tool()
 def security_scan(
@@ -242,3 +235,10 @@ def generate_report(
         "report_path": str(report_path),
         "total_findings": report["total_findings"],
     }
+
+if __name__ == "__main__":
+    mcp.run(
+        transport="http",
+        host="0.0.0.0",
+        port=8000,
+    )
