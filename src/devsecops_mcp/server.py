@@ -10,8 +10,6 @@ from fastmcp.server.auth import StaticTokenVerifier
 
 AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN")
 
-if not AUTH_TOKEN:
-    raise RuntimeError("MCP_AUTH_TOKEN is required")
 
 auth = StaticTokenVerifier(
     tokens={
