@@ -363,7 +363,7 @@ jobs:
 
       - name: Deploy image to K3s
         env:
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST: 16.171.33.45
           IMAGE: testsonar21/mcp:${{ github.sha }}
         run: |
           set -Eeuo pipefail
