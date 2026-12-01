@@ -1,6 +1,7 @@
 
 import asyncio
 import json
+import os
 from pathlib import Path
 
 from fastmcp import Client
@@ -8,7 +9,14 @@ from devsecops_mcp.server import mcp
 
 
 async def generate_tools():
-    async with Client(mcp) as client:
+    token = os.environ.get("MCP_AUTH_TOKEN")
+
+    if not token:
+        raise RuntimeError(
+            "MCP_AUTH_TOKEN is required to generate the MCP tools snapshot"
+        )
+
+    async with Client(mcp, auth=token) as client:
         tools = await client.list_tools()
 
     if not tools:
