@@ -8,6 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+RUN apt-get update && \
+    apt-get upgrade -y && \
+    rm -rf /var/lib/apt/lists/*
+
 # Create non-root user and required directories
 RUN groupadd --system mcp && \
     useradd --system --gid mcp --create-home mcp && \
@@ -18,7 +22,11 @@ RUN groupadd --system mcp && \
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-RUN pip install --no-cache-dir .
+RUN python -m pip install --no-cache-dir --upgrade \
+        "setuptools>=84.1.0" \
+        "wheel>=0.46.2" \
+        "jaraco.context>=6.1.0" && \
+    python -m pip install --no-cache-dir .
 
 # Run as non-root
 USER mcp
